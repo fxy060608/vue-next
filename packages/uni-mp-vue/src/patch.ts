@@ -5,7 +5,7 @@ import type {
 import type { MPType } from './renderer'
 
 import { diff } from './diff'
-import { flushCallbacks } from './nextTick'
+import { flushCallbacks, pendingMPInstances } from './nextTick'
 
 import { flushPreFlushCbs } from '../../runtime-core/src/scheduler'
 import type { Data } from '../../runtime-core/src/component'
@@ -81,8 +81,12 @@ export function patch(
       ctx.__next_tick_pending = true
       mpInstance.setData(diffData, () => {
         ctx.__next_tick_pending = false
+        pendingMPInstances.delete(instance)
         flushCallbacks(instance)
       })
+      if (ctx.__next_tick_pending) {
+        pendingMPInstances.add(instance)
+      }
       // props update may have triggered pre-flush watchers.
       flushPreFlushCbs()
     } else {

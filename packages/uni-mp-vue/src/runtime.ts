@@ -9,6 +9,7 @@ export { updateProps } from '@vue/runtime-core'
 export { invalidateJob, hasQueueJob } from '@vue/runtime-core'
 export { EMPTY_OBJ } from '@vue/shared'
 export { setTemplateRef } from './rendererTemplateRef'
+export { nextTickMP as nextTick } from './nextTick'
 // @vue/reactivity
 export {
   // core
@@ -60,7 +61,6 @@ export {
   mergeDefaults,
   mergeProps,
   mergeModels,
-  nextTick,
   normalizeClass,
   normalizeProps,
   normalizeStyle,

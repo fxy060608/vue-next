@@ -5,12 +5,33 @@ import {
   nextTick as nextVueTick,
 } from '@vue/runtime-core'
 
+import { type Awaited, NOOP } from '@vue/shared'
+
 import { queue } from '../../runtime-core/src/scheduler'
 
 import type { MPInstance } from './patch'
 
 function hasComponentEffect(instance: ComponentInternalInstance) {
   return queue.includes(instance.update)
+}
+
+export const pendingMPInstances = new Set<ComponentInternalInstance>()
+
+export function nextTickMP<T = void, R = void>(
+  this: T,
+  fn?: (this: T) => R,
+): Promise<Awaited<R>> {
+  // Render first so ref callbacks are queued before the public nextTick waiter.
+  const promise = nextVueTick()
+    .then(() =>
+      Promise.all(
+        Array.from(pendingMPInstances, instance => nextTick(instance)),
+      ),
+    )
+    .then(NOOP)
+  return (fn ? promise.then(this ? fn.bind(this) : fn) : promise) as Promise<
+    Awaited<R>
+  >
 }
 
 export function flushCallbacks(instance: ComponentInternalInstance) {
