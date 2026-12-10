@@ -52,6 +52,7 @@ import {
 import { setCurrentRenderingInstance } from '../../runtime-core/src/componentRenderContext'
 
 import { type MPInstance, patch } from './patch'
+import { cancelPendingNextTick } from './nextTick'
 import { initAppConfig } from './appConfig'
 import { onApplyOptions } from './componentOptions'
 import { diff } from '.'
@@ -120,8 +121,7 @@ function mountComponent(
     if (options.parentComponent && instance.proxy) {
       ;(
         options.parentComponent.ctx.$children as (
-          | ComponentPublicInstance
-          | Record<string, any>
+          ComponentPublicInstance | Record<string, any>
         )[]
       ).push(getExposeProxy(instance) || instance.proxy)
     }
@@ -301,8 +301,7 @@ const updateComponentPreRender = (instance: ComponentInternalInstance) => {
   resetTracking()
 }
 
-interface ComponentInternalInstanceScopedSlots
-  extends ComponentInternalInstance {
+interface ComponentInternalInstanceScopedSlots extends ComponentInternalInstance {
   $updateScopedSlots: () => void
   $scopedSlotsData?: { path: string; index: number; data: Data }[]
 }
@@ -465,8 +464,7 @@ function unmountComponent(instance: ComponentInternalInstance) {
     const parentInstance = instance.parent
     if (parentInstance) {
       const $children = parentInstance.ctx.$children as (
-        | ComponentPublicInstance
-        | Record<string, any>
+        ComponentPublicInstance | Record<string, any>
       )[]
 
       const target = getExposeProxy(instance) || instance.proxy
@@ -484,6 +482,7 @@ function unmountComponent(instance: ComponentInternalInstance) {
   if (update) {
     update.active = false
   }
+  cancelPendingNextTick(instance)
   // unmounted hook
   if (um) {
     queuePostRenderEffect(um)

@@ -37,7 +37,7 @@ export function nextTickMP<T = void, R = void>(
 export function flushCallbacks(instance: ComponentInternalInstance) {
   const ctx = instance.ctx
 
-  const callbacks = ctx.__next_tick_callbacks as Function[]
+  const callbacks = ctx.__next_tick_callbacks as Array<() => void> | undefined
   if (callbacks && callbacks.length) {
     if (process.env.UNI_DEBUG) {
       const mpInstance = ctx.$scope as MPInstance
@@ -62,10 +62,25 @@ export function flushCallbacks(instance: ComponentInternalInstance) {
   }
 }
 
+export function cancelPendingNextTick(instance: ComponentInternalInstance) {
+  pendingMPInstances.delete(instance)
+  instance.ctx.__next_tick_pending = false
+  // The stopped scope prevents queued callbacks from touching the old view.
+  flushCallbacks(instance)
+}
+
+/**
+ * 小程序nextTick会等待setData
+ * setData在页面或组件销毁时可能不触发回调
+ * 当前在页面或组件销毁时执行cancelPendingNextTick，兑现已经挂起的 Promise
+ */
 export function nextTick(
   instance: ComponentInternalInstance,
   fn?: () => void,
-): Promise<void> {
+): Promise<void | ComponentInternalInstance['proxy']> {
+  if (!instance.scope.active) {
+    return nextVueTick()
+  }
   const ctx = instance.ctx
   if (!ctx.__next_tick_pending && !hasComponentEffect(instance)) {
     if (process.env.UNI_DEBUG) {
@@ -81,7 +96,14 @@ export function nextTick(
           ']:nextVueTick',
       )
     }
-    return nextVueTick(fn && fn.bind(instance.proxy))
+    return nextVueTick(
+      fn &&
+        (() => {
+          if (instance.scope.active) {
+            return fn.call(instance.proxy)
+          }
+        }),
+    )
   }
   if (process.env.UNI_DEBUG) {
     const mpInstance = ctx.$scope as MPInstance
@@ -96,22 +118,24 @@ export function nextTick(
         ']:nextMPTick',
     )
   }
-  let _resolve: any
-  if (!ctx.__next_tick_callbacks) {
-    ctx.__next_tick_callbacks = []
-  }
-  ;(ctx.__next_tick_callbacks as Function[]).push(() => {
-    if (fn) {
-      callWithErrorHandling(
-        fn.bind(instance.proxy),
-        instance,
-        ErrorCodes.SCHEDULER,
-      )
-    } else if (_resolve) {
-      _resolve(instance.proxy)
-    }
-  })
+  const callbacks = (ctx.__next_tick_callbacks ||= []) as Array<() => void>
   return new Promise(resolve => {
-    _resolve = resolve
+    callbacks.push(() => {
+      if (!fn) {
+        resolve(instance.proxy)
+        return
+      }
+      try {
+        if (instance.scope.active) {
+          callWithErrorHandling(
+            fn.bind(instance.proxy),
+            instance,
+            ErrorCodes.SCHEDULER,
+          )
+        }
+      } finally {
+        resolve()
+      }
+    })
   })
 }

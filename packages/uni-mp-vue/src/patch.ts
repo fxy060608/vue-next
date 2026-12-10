@@ -40,7 +40,7 @@ export function patch(
   data: Data,
   oldData?: Data,
 ) {
-  if (!data) {
+  if (!data || !instance.scope.active) {
     return
   }
   // TODO 微信小程序会对 props 序列化，目前通过序列化再次触发数据响应式收集，因为 render 中收集的数据可能不全面（也不能仅仅这里收集，render 中也要收集），导致子组件无法局部响应式更新
@@ -80,11 +80,14 @@ export function patch(
       }
       ctx.__next_tick_pending = true
       mpInstance.setData(diffData, () => {
+        if (!instance.scope.active) {
+          return
+        }
         ctx.__next_tick_pending = false
         pendingMPInstances.delete(instance)
         flushCallbacks(instance)
       })
-      if (ctx.__next_tick_pending) {
+      if (instance.scope.active && ctx.__next_tick_pending) {
         pendingMPInstances.add(instance)
       }
       // props update may have triggered pre-flush watchers.
