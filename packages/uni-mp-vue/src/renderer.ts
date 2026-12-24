@@ -144,6 +144,15 @@ const getFunctionalFallthrough = (attrs: Data): Data | undefined => {
   return res
 }
 
+// 兼容内置组件根元素的原始名称和组件重写后的 nodeName
+// TODO 废弃硬编码的 nodeName 列表，缓存 id -> element 映射关系
+const retainedRefNodeNames = [
+  'UNI-LOADING-ELEMENT',
+  'LOADING',
+  'UNI-CLOUD-DB-ELEMENT',
+  'UNICLOUD-DB',
+]
+
 // TODO 目前loading-element、cloud-db-element内置组件依赖子组件设置ref，renderComponentRoot清理后无法恢复
 // 需要在合适的时机清理templateRefs
 function clearTemplateRefs<T extends TemplateRef | (TemplateRef & { v: any })>(
@@ -157,7 +166,7 @@ function clearTemplateRefs<T extends TemplateRef | (TemplateRef & { v: any })>(
     if (
       v &&
       typeof v === 'object' &&
-      ['UNI-LOADING-ELEMENT', 'UNI-CLOUD-DB-ELEMENT'].includes(v.nodeName)
+      retainedRefNodeNames.includes(v.nodeName)
     ) {
       return true
     }
