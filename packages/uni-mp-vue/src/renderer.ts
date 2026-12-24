@@ -144,36 +144,6 @@ const getFunctionalFallthrough = (attrs: Data): Data | undefined => {
   return res
 }
 
-// 兼容内置组件根元素的原始名称和组件重写后的 nodeName
-// TODO 废弃硬编码的 nodeName 列表，缓存 id -> element 映射关系
-const retainedRefNodeNames = [
-  'UNI-LOADING-ELEMENT',
-  'LOADING',
-  'UNI-CLOUD-DB-ELEMENT',
-  'UNICLOUD-DB',
-]
-
-// TODO 目前loading-element、cloud-db-element内置组件依赖子组件设置ref，renderComponentRoot清理后无法恢复
-// 需要在合适的时机清理templateRefs
-function clearTemplateRefs<T extends TemplateRef | (TemplateRef & { v: any })>(
-  templateRefs: T[] | undefined,
-): T[] {
-  if (!templateRefs) {
-    return []
-  }
-  return templateRefs.filter(templateRef => {
-    const v = (templateRef as unknown as { v: any }).v
-    if (
-      v &&
-      typeof v === 'object' &&
-      retainedRefNodeNames.includes(v.nodeName)
-    ) {
-      return true
-    }
-    return false
-  })
-}
-
 function renderComponentRoot(instance: ComponentInternalInstance): Data {
   const {
     type: Component,
@@ -206,23 +176,9 @@ function renderComponentRoot(instance: ComponentInternalInstance): Data {
       $uniElementIds: Map<string, { name: string }>
     }
   ).$uniElementIds = new Map()
-  // template refs
-  ;(instance as unknown as { $templateRefs: TemplateRef[] }).$templateRefs =
-    clearTemplateRefs(
-      (instance as unknown as { $templateRefs: TemplateRef[] }).$templateRefs ||
-        [],
-    )
-  ;(
-    instance as unknown as {
-      $templateUniElementRefs: (TemplateRef & { v: any })[]
-    }
-  ).$templateUniElementRefs = clearTemplateRefs(
-    (
-      instance as unknown as {
-        $templateUniElementRefs: (TemplateRef & { v: any })[]
-      }
-    ).$templateUniElementRefs || [],
-  )
+  // 每轮重新收集 ref，内置组件的根元素由 setUniElementRef 按 id 从缓存恢复
+  ;(instance as unknown as { $templateRefs: TemplateRef[] }).$templateRefs = []
+  instance.$templateUniElementRefs = []
   // template element styles
   ;(
     instance as unknown as {
